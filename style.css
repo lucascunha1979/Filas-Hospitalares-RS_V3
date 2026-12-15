@@ -228,3 +228,12 @@ table.tabela-mini tr:hover td{background:var(--azul-100)}
 .btn-secundario:hover{background:var(--azul-100);color:var(--azul-700);border-color:var(--azul-300)}
 @media (max-width:900px){.grade-taxa-anual{grid-template-columns:1fr}}
 @media print{.btn-secundario{display:none}}
+
+/* v8 — filtro por especialidade/sub especialidade (clique nas barras) */
+.banner-categoria{display:flex;align-items:center;gap:10px;background:#fff4e5;color:#8a4b0f;font-weight:700;font-size:.84rem;padding:6px 24px;border-bottom:1px solid #f3d9b5}
+.banner-categoria button{border:1px solid #e0b47c;background:#fff;color:#8a4b0f;border-radius:14px;padding:2px 10px;font-size:.76rem;cursor:pointer}
+.banner-categoria button:hover{background:#ffe6c7}
+.banner-categoria.oculto,.nota-categoria.oculto{display:none}
+.nota-categoria{font-size:.76rem;color:#8a4b0f;background:#fff4e5;border-radius:6px;padding:5px 9px;margin:0 0 8px}
+.dica-clique{font-size:.74rem;color:var(--cinza-400);margin:-4px 0 8px}
+@media print{.banner-categoria{display:flex !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}.banner-categoria button,.dica-clique{display:none}}

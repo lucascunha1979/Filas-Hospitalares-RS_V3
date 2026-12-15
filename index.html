@@ -61,6 +61,11 @@
 </div>
 
 <div class="filtro-atual-banner" id="filtro-atual-banner">Filtro atual: Estado inteiro (RS)</div>
+<!-- v8: especialidade / sub especialidade escolhida clicando numa barra dos rankings -->
+<div class="banner-categoria oculto" id="banner-categoria">
+  <span id="banner-categoria-texto"></span>
+  <button type="button" id="btn-limpar-categoria" title="Remover este filtro">✕ limpar</button>
+</div>
 
 <main>
 
@@ -93,7 +98,7 @@
     <div class="grade-painel">
       <div class="painel">
         <h2>Mapa — fila de espera por município</h2>
-        <p class="painel-sub">Clique em um município para filtrar todo o painel · fundo OpenStreetMap</p>
+        <p class="painel-sub">Clique em um município para filtrar todo o painel · clique numa barra dos rankings de especialidade para ver só ela aqui · fundo OpenStreetMap</p>
         <div class="painel-controles">
           <select id="mapa-fila-metrica">
             <option value="Total Geral da Lista de Espera">Total geral</option>
@@ -105,6 +110,7 @@
             <option value="fila_60_por_1000_hab">Taxa por 1.000 hab (60+)</option>
           </select>
         </div>
+        <p class="nota-categoria oculto" id="nota-mapa-categoria"></p>
         <div id="mapa"></div>
         <div class="legenda-mapa" id="legenda-mapa-fila"></div>
       </div>
@@ -131,6 +137,7 @@
           </div>
         </div>
         <p class="painel-sub" id="rank-esp-sub">Estado inteiro (selecione um município para detalhar) · todas as categorias, role para ver mais</p>
+        <p class="dica-clique">👆 Clique numa barra para filtrar o mapa, a tabela de maiores filas e a série histórica por essa especialidade</p>
         <div class="wrap-grafico-scroll"><div class="grafico-scroll-interno"><canvas id="grafico-rank-especialidade"></canvas></div></div>
       </div>
       <div class="painel">
@@ -142,6 +149,7 @@
           </div>
         </div>
         <p class="painel-sub" id="rank-sub-sub">Estado inteiro (selecione um município para detalhar) · todas as categorias, role para ver mais</p>
+        <p class="dica-clique">👆 Clique numa barra para filtrar o mapa e a tabela de maiores filas por essa sub especialidade</p>
         <div class="wrap-grafico-scroll"><div class="grafico-scroll-interno"><canvas id="grafico-rank-subespecialidade"></canvas></div></div>
       </div>
     </div>
@@ -159,6 +167,7 @@
         <div class="painel-controles">
           <select id="hist-especialidade"></select>
         </div>
+        <p class="nota-categoria oculto" id="nota-hist-categoria"></p>
         <canvas id="grafico-historico-especialidade" height="260"></canvas>
       </div>
       <div class="painel">

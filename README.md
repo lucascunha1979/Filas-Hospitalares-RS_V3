@@ -1,4 +1,6 @@
-# Painel Regulação RS — deploy no GitHub Pages (v7)
+# Painel Regulação RS — deploy no GitHub Pages (v8)
+
+> **v8 (15/12/2026):** interatividade por clique — clicar numa barra do ranking de Especialidade Mãe ou de Sub Especialidade filtra o mapa de fila, a tabela "Maiores filas" e a série histórica (só especialidade mãe; sub especialidade não tem série na fonte). Faixa laranja no topo mostra o que está escolhido, com "✕ limpar". Mudam `index.html`, `style.css`, `app.js` e `README.md`; `dados/` não muda.
 
 > **v7 (15/12/2026):** corrige o mapa "Taxa da fila por 1.000 hab" da aba População, que aparecia vazio (só um pedaço do fundo) — o mapa não era redimensionado ao trocar de aba. Única mudança em relação à v6 (só o `app.js` muda).
 

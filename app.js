@@ -1,5 +1,20 @@
 /* ==========================================================================
-   Painel Regulação RS — app.js  (v7)
+   Painel Regulação RS — app.js  (v8)
+
+   Mudança da v8 (15/12/2026, pedido da Marta): INTERATIVIDADE por clique.
+   - Clicar numa barra do ranking de Especialidade Mãe ou de Sub Especialidade
+     escolhe essa categoria (estado.categoria). A barra fica destacada e
+     aparece uma faixa laranja no topo ("Especialidade: X  ✕ limpar").
+   - O MAPA de fila e a tabela "Maiores filas" passam a mostrar só a fila
+     dessa categoria, por município/região/CRS/macro/estado (soma da fila do
+     grupo; taxa = soma da fila ÷ soma da população 2025 × 1000). Só "total"
+     e "taxa por 1.000 hab" existem por categoria — 60+ e centrais não vêm
+     por especialidade na fonte; o mapa avisa isso.
+   - A SÉRIE HISTÓRICA por Especialidade Mãe muda para a especialidade
+     clicada. Sub especialidade não tem série na fonte (aviso no painel).
+   - Clicar de novo na mesma barra, no "✕ limpar" ou em "Limpar filtros"
+     desfaz. Especialidade e sub especialidade filtram de forma
+     independente (decisão da Marta; ligação mãe→sub fica para o futuro).
 
    Mudança da v7 (15/12/2026, achada no teste do site publicado _V3):
    - O mapa "Taxa da fila por 1.000 hab" (aba População) aparecia quebrado —
@@ -94,7 +109,8 @@ const ALTURA_MIN_GRAFICO = 260;
 
 const estado = {
   filtros: { macrorregiao: "", regiao: "", municipio: "" },
-  abrangencia: "municipio", // v3: "municipio" | "regiao" | "macrorregiao" | "estado"
+  abrangencia: "municipio", // v3: "municipio" | "regiao" | "macrorregiao" | "estado" (v6: + "crs")
+  categoria: null, // v8: null | { tipo: "esp" | "sub", nome } — escolhida clicando nas barras dos rankings
   dados: {},
   mapas: {},      // instâncias leaflet
   camadas: {},    // geojson layers
@@ -244,6 +260,7 @@ async function iniciar() {
     atualizarTudo();
   });
   document.getElementById("btn-limpar-filtros").addEventListener("click", limparFiltros);
+  document.getElementById("btn-limpar-categoria").addEventListener("click", () => definirCategoria(null));
 
   renderGraficoTaxaFilaHistorico();
   atualizarTudo();
@@ -353,11 +370,13 @@ function validarMunicipioContraFiltro() {
 
 function limparFiltros() {
   estado.filtros = { macrorregiao: "", regiao: "", municipio: "" };
+  estado.categoria = null; // v8
   document.getElementById("f-macrorregiao").value = "";
   preencherRegioes();
   document.getElementById("f-regiao").value = "";
   document.getElementById("f-municipio").value = "";
   atualizarTudo();
+  renderGraficoHistoricoEspecialidade(); // v8: tira o aviso de categoria da série
 }
 
 function municipiosNoFiltro() {
@@ -448,6 +467,49 @@ function valorGrupoParaMetrica(grupo, metrica) {
 }
 
 // -------------------------------------------------------------------------
+// v8 — filtro por especialidade / sub especialidade (clique nas barras)
+// -------------------------------------------------------------------------
+const ROTULO_CATEGORIA = { esp: "Especialidade", sub: "Sub especialidade" };
+function definirCategoria(nova) {
+  const atual = estado.categoria;
+  // clicar de novo na mesma barra desfaz
+  if (nova && atual && atual.tipo === nova.tipo && atual.nome === nova.nome) nova = null;
+  estado.categoria = nova;
+  if (nova && nova.tipo === "esp") {
+    const sel = document.getElementById("hist-especialidade");
+    if ([...sel.options].some((o) => o.value === nova.nome)) sel.value = nova.nome;
+  }
+  atualizarTudo();
+  renderGraficoHistoricoEspecialidade();
+}
+// fila de UMA categoria por grupo (município/região/CRS/macro/estado), a partir
+// dos rankings por município — soma a fila e a população do grupo, divide depois.
+function agregarCategoriaPorAbrangencia(feats, abrangencia, categoria) {
+  const dic = categoria.tipo === "sub" ? estado.dados.rankSub : estado.dados.rankEsp;
+  const campo = categoria.tipo === "sub" ? "SubEspecialidade" : "EspecialidadeMae";
+  const grupos = {};
+  feats.forEach((f) => {
+    const p = f.properties;
+    const chave = chaveAbrangencia(p, abrangencia);
+    if (!chave) return;
+    if (!grupos[chave]) grupos[chave] = { nome: chave, fila: 0, pop2025: 0 };
+    const item = (dic[p[CAMPO_MUN]] || []).find((r) => r[campo] === categoria.nome);
+    grupos[chave].fila += item ? numOuNulo(item.Total_Fila) || 0 : 0;
+    grupos[chave].pop2025 += numOuNulo(p.pop_2025) || 0;
+  });
+  return Object.values(grupos).map((g) => ({
+    ...g,
+    taxa: g.pop2025 ? Math.round((g.fila / g.pop2025) * 1000 * 100) / 100 : null,
+  }));
+}
+function renderBannerCategoria() {
+  const c = estado.categoria;
+  const banner = document.getElementById("banner-categoria");
+  banner.classList.toggle("oculto", !c);
+  if (c) document.getElementById("banner-categoria-texto").textContent = `${ROTULO_CATEGORIA[c.tipo]}: ${c.nome}`;
+}
+
+// -------------------------------------------------------------------------
 // abas
 // -------------------------------------------------------------------------
 function montarAbas() {
@@ -476,6 +538,7 @@ function montarAbas() {
 // -------------------------------------------------------------------------
 function atualizarTudo() {
   renderChipsFiltro();
+  renderBannerCategoria(); // v8
   renderKpisFila();
   atualizarCamadaFila();
   renderTabelaRankingMunicipios();
@@ -602,6 +665,40 @@ function atualizarCamadaFila() {
   // cores comparar os grupos de forma justa. O filtro continua controlando
   // só a opacidade (destaque) de quem está "dentro" ou "fora" da seleção.
   let valorPorMunicipio, tituloPorGrupo;
+  // v8: com especialidade/sub escolhida, o mapa mostra só a fila dela
+  // (ou a taxa dela, se a métrica escolhida for uma taxa)
+  const cat = estado.categoria;
+  const nota = document.getElementById("nota-mapa-categoria");
+  if (cat) {
+    const usaTaxa = metrica.startsWith("fila_") && metrica.endsWith("_por_1000_hab");
+    const grupos = agregarCategoriaPorAbrangencia(estado.dados.municipiosGeo.features, abrangencia, cat);
+    const porNome = {};
+    grupos.forEach((g) => { porNome[g.nome] = g; });
+    const val = (g) => (g ? (usaTaxa ? g.taxa : g.fila) : null);
+    const cortesCat = quantis(grupos.map((g) => val(g)), RAMP_FILA.length);
+    const rotulo = usaTaxa ? `${cat.nome} — taxa por 1.000 hab` : `${cat.nome} — total na fila`;
+    const metricaSemCategoria = !usaTaxa && metrica !== "Total Geral da Lista de Espera";
+    nota.textContent = `Mostrando só ${ROTULO_CATEGORIA[cat.tipo].toLowerCase()} ${cat.nome} (${usaTaxa ? "taxa por 1.000 hab" : "total na fila"}).` +
+      (metricaSemCategoria || metrica === "fila_60_por_1000_hab"
+        ? " A fonte não traz 60+ nem centrais de regulação por especialidade — por isso o mapa mostra o " + (usaTaxa ? "total geral da taxa" : "total") + " dela."
+        : "");
+    nota.classList.remove("oculto");
+    estado.camadas.fila.eachLayer((layer) => {
+      const p = layer.feature.properties;
+      const noFiltro = !emFiltro || escopo.has(p[CAMPO_MUN]);
+      const chave = chaveAbrangencia(p, abrangencia);
+      const valor = val(porNome[chave]);
+      const cor = noFiltro ? corSequencial(valor, cortesCat, RAMP_FILA) : "#eef1f4";
+      layer.setStyle({ fillColor: cor, fillOpacity: noFiltro ? 0.78 : 0.25, weight: 0.6, color: "#fff" });
+      layer.bindTooltip(
+        `<div class="tooltip-municipio"><b>${chave}</b><br>${rotulo}: ${usaTaxa ? fmtTaxaPermil(valor) : fmtN(valor)}</div>`,
+        { sticky: true }
+      );
+    });
+    renderLegenda("legenda-mapa-fila", cortesCat, RAMP_FILA);
+    return;
+  }
+  nota.classList.add("oculto");
   if (abrangencia === "municipio") {
     valorPorMunicipio = (p) => numOuNulo(p[metrica]);
     tituloPorGrupo = (p) => p[CAMPO_MUN];
@@ -747,15 +844,27 @@ function renderTabelaGenerica(idTabela, linhas, colunas) {
 }
 
 function renderTabelaRankingMunicipios() {
-  const grupos = agregarPorAbrangencia(municipiosNoFiltro(), estado.abrangencia);
-  const linhas = grupos.map((g) => ({
-    nome: g.nome,
-    total: g.filaGeral,
-    p60: g.fila60,
-    taxa: g.filaGeralPor1000,
-  }));
+  const cat = estado.categoria;
+  let linhas;
+  if (cat) {
+    // v8: só a fila da especialidade/sub escolhida (60+ não existe por categoria)
+    linhas = agregarCategoriaPorAbrangencia(municipiosNoFiltro(), estado.abrangencia, cat)
+      .filter((g) => g.fila > 0)
+      .map((g) => ({ nome: g.nome, total: g.fila, p60: null, taxa: g.taxa }));
+  } else {
+    linhas = agregarPorAbrangencia(municipiosNoFiltro(), estado.abrangencia).map((g) => ({
+      nome: g.nome,
+      total: g.filaGeral,
+      p60: g.fila60,
+      taxa: g.filaGeralPor1000,
+    }));
+  }
   const titulo = document.getElementById("ranking-mun-titulo");
-  if (titulo) titulo.textContent = `Maiores filas por ${ROTULOS_ABRANGENCIA[estado.abrangencia]}`;
+  if (titulo) titulo.textContent = cat
+    ? `Maiores filas de ${cat.nome} por ${ROTULOS_ABRANGENCIA[estado.abrangencia]}`
+    : `Maiores filas por ${ROTULOS_ABRANGENCIA[estado.abrangencia]}`;
+  const sub = document.getElementById("ranking-mun-sub");
+  if (sub && cat) sub.textContent = `${rotuloFiltroAtual()} · ${ROTULO_CATEGORIA[cat.tipo]}: ${cat.nome} · 60+ não existe por especialidade na fonte (—)`;
   renderTabelaGenerica("tabela-ranking-municipios", linhas, [
     { chave: "nome", rotuloCol: "nome" },
     { chave: "total", rotuloCol: "total", fmt: fmtN },
@@ -846,7 +955,7 @@ function agregarRanking(dicionario, campoCategoria) {
     .filter(([, total]) => total > 0)
     .sort((a, b) => b[1] - a[1]);
 }
-function graficoBarraHorizontal(idCanvas, pares, cor) {
+function graficoBarraHorizontal(idCanvas, pares, cor, tipoCategoria) {
   const canvas = document.getElementById(idCanvas);
   // altura dinâmica: uma barra legível por categoria, com um mínimo pra não
   // ficar minúsculo quando há poucas categorias no filtro atual.
@@ -857,13 +966,42 @@ function graficoBarraHorizontal(idCanvas, pares, cor) {
     type: "bar",
     data: {
       labels: pares.map((p) => p[0]),
-      datasets: [{ label: "Total na fila", data: pares.map((p) => p[1]), backgroundColor: cor, borderRadius: 4 }],
+      datasets: [{
+        label: "Total na fila",
+        data: pares.map((p) => p[1]),
+        // v8: com uma categoria escolhida neste gráfico, ela fica com a cor cheia e as outras esmaecidas
+        backgroundColor: pares.map((p) => {
+          const c = estado.categoria;
+          if (!tipoCategoria || !c || c.tipo !== tipoCategoria) return cor;
+          return p[0] === c.nome ? cor : `${cor}40`;
+        }),
+        borderRadius: 4,
+      }],
     },
     options: {
       indexAxis: "y",
       responsive: true,
       maintainAspectRatio: false,
-      plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => ` ${fmtN(c.raw)}` } } },
+      // v8: clicar numa barra (ou no nome dela) escolhe a categoria
+      onClick: tipoCategoria ? (evt, elementos, chart) => {
+        let idx = elementos.length ? elementos[0].index : null;
+        if (idx === null) {
+          const y = chart.scales.y;
+          const pos = Chart.helpers.getRelativePosition(evt, chart);
+          if (pos.x < chart.chartArea.left) idx = y.getValueForPixel(pos.y);
+        }
+        if (idx === null || idx === undefined || !pares[idx]) return;
+        const nome = pares[idx][0];
+        // fora do ciclo do evento: definirCategoria redesenha (destrói) este mesmo gráfico
+        setTimeout(() => definirCategoria({ tipo: tipoCategoria, nome }), 0);
+      } : undefined,
+      onHover: tipoCategoria ? (evt, elementos) => {
+        evt.native.target.style.cursor = elementos.length ? "pointer" : "default";
+      } : undefined,
+      plugins: { legend: { display: false }, tooltip: { callbacks: {
+        label: (c) => ` ${fmtN(c.raw)}`,
+        footer: () => (tipoCategoria ? "clique para filtrar o painel" : ""),
+      } } },
       scales: {
         x: { ticks: { callback: (v) => fmtN(v) } },
         y: { ticks: { autoSkip: false, font: { size: 11 } } },
@@ -873,11 +1011,11 @@ function graficoBarraHorizontal(idCanvas, pares, cor) {
 }
 function renderGraficoRankEspecialidade() {
   const pares = agregarRanking(estado.dados.rankEsp, "EspecialidadeMae");
-  graficoBarraHorizontal("grafico-rank-especialidade", pares, "#134e79");
+  graficoBarraHorizontal("grafico-rank-especialidade", pares, "#134e79", "esp");
 }
 function renderGraficoRankSubespecialidade() {
   const pares = agregarRanking(estado.dados.rankSub, "SubEspecialidade");
-  graficoBarraHorizontal("grafico-rank-subespecialidade", pares, "#e07b28");
+  graficoBarraHorizontal("grafico-rank-subespecialidade", pares, "#e07b28", "sub");
 }
 
 // -------------------------------------------------------------------------
@@ -892,6 +1030,18 @@ function montarSeletorHistorico() {
   renderGraficoHistoricoCentral();
 }
 function renderGraficoHistoricoEspecialidade() {
+  // v8: avisa quando a escolha veio de um clique (ou quando é sub especialidade, que não tem série)
+  const nota = document.getElementById("nota-hist-categoria");
+  const cat = estado.categoria;
+  if (nota) {
+    if (cat && cat.tipo === "sub") {
+      nota.textContent = `A sub especialidade ${cat.nome} não tem série histórica no painel da SES (só existe por especialidade mãe). A série abaixo continua na especialidade escolhida na lista.`;
+      nota.classList.remove("oculto");
+    } else if (cat && cat.tipo === "esp" && document.getElementById("hist-especialidade").value === cat.nome) {
+      nota.textContent = `Série de ${cat.nome}, escolhida clicando no ranking.`;
+      nota.classList.remove("oculto");
+    } else nota.classList.add("oculto");
+  }
   const categoria = document.getElementById("hist-especialidade").value;
   const linhas = estado.dados.histEsp
     .filter((r) => r.EspecialidadeMae === categoria)

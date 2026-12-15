@@ -1,5 +1,11 @@
 /* ==========================================================================
-   Painel Regulação RS — app.js  (v6)
+   Painel Regulação RS — app.js  (v7)
+
+   Mudança da v7 (15/12/2026, achada no teste do site publicado _V3):
+   - O mapa "Taxa da fila por 1.000 hab" (aba População) aparecia quebrado —
+     só 1 bloco do fundo e nenhum município — porque é criado com a aba
+     escondida e, ao trocar de aba, só os outros 2 mapas eram redimensionados
+     (invalidateSize). Bug que já existia na v5. Única mudança desta versão.
 
    Mudanças da v6 (15/12/2026 — dados do preparar_dashboard v3 + robô v9):
    1. Taxa da fila do ESTADO por ano passa a vir pronta de
@@ -457,6 +463,9 @@ function montarAbas() {
       setTimeout(() => {
         if (estado.mapas.fila) estado.mapas.fila.invalidateSize();
         if (estado.mapas.pop) estado.mapas.pop.invalidateSize();
+        // v7: o mapa de taxa da fila (aba População) nasce com a aba escondida;
+        // sem isto o Leaflet ficava com tamanho 0 e mostrava só 1 bloco do fundo, sem municípios
+        if (estado.mapas.taxaFila) estado.mapas.taxaFila.invalidateSize();
       }, 50);
     });
   });

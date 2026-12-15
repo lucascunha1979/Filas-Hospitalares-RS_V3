@@ -1,4 +1,6 @@
-# Painel Regulação RS — deploy no GitHub Pages (v6)
+# Painel Regulação RS — deploy no GitHub Pages (v7)
+
+> **v7 (15/12/2026):** corrige o mapa "Taxa da fila por 1.000 hab" da aba População, que aparecia vazio (só um pedaço do fundo) — o mapa não era redimensionado ao trocar de aba. Única mudança em relação à v6 (só o `app.js` muda).
 
 Site estático (não precisa de build, servidor, nem Node/Python instalado para
 rodar). Só precisa dos arquivos desta pasta publicados em algum lugar que

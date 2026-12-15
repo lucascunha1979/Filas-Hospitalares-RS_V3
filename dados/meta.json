@@ -1,0 +1,26 @@
+{
+  "data_extracao_fila": "2026-12-15 15:18",
+  "municipios": 497,
+  "gerado_em": "2026-12-15 18:07",
+  "versao_preparar": "v3",
+  "serie_historica": {
+    "inicio": "dez/2023",
+    "fim": "nov/2026"
+  },
+  "pop_estado": {
+    "2023": 11222292,
+    "2024": 11229915,
+    "2025": 11233263
+  },
+  "qualidade": {
+    "versao_robo": "v9",
+    "R10_soma_municipios": "ok",
+    "municipios_falhou": 0,
+    "especialidades_falhou": 0,
+    "tempo_mediano_falhou": 39,
+    "tempo_mediano_sem_mediana_na_fonte": 0,
+    "subespecialidades_incompletas": 39,
+    "total_estado_cartao": 609994,
+    "soma_municipios": 609994
+  }
+}
